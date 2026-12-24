@@ -8993,7 +8993,7 @@ canvas.addEventListener('webglcontextrestored', () => {
 /* ---------- 23. boot + loop ---------- */
 // The bin is available to everyone from this level onward, including returning players.
 const BIN_UNLOCK_LEVEL = 20;
-const BIN_SCRIPT = 'bin.js?v=24';
+const BIN_SCRIPT = 'bin.js?v=25';
 const BIN_RETRY_MS = [1500, 4000, 10000];
 let binRequest = null, binRetryTimer = 0, binFailures = 0, binLoadLevel = 0, binTapAfter = 0;
 let binInitStarted = false;
@@ -9487,12 +9487,15 @@ requestAnimationFrame(frame);
   const q = s => box.querySelector(s), msg = t => { q('#leMsg').textContent = t; };
   q('.t').onclick = () => {
     const p = q('.p'); p.hidden = !p.hidden; msg('');
-    if (!p.hidden) { q('#leL').value = G.level; q('#leC').value = G.cutsLeft; q('#leAll').checked = window.__editCuts != null; }
+    if (!p.hidden) { q('#leL').value = G.rescue ? G.rescue.T : G.level; msg(G.rescue ? 'الان: سطل زباله' : 'الان: صفحه اصلی'); q('#leC').value = G.cutsLeft; q('#leAll').checked = window.__editCuts != null; }
   };
   async function go(L) {
     L = Math.floor(+L);
     if (!(L >= 1)) return msg('شماره مرحله درست نیست');
-    if (G.rescue) return msg('اول از سطل زباله برگرد');
+    if (G.rescue) {
+      if (!binStage.editLevel(L)) return msg('یه لحظه صبر کن و دوباره بزن');
+      q('#leL').value = L; return msg('سطل: مرحله ' + L);
+    }
     if (G.lift || G.restartSweep || G.dropping) return msg('یه لحظه صبر کن و دوباره بزن');
     playLevel(L);
     G.frontier = L; G.replay = false;
@@ -9502,8 +9505,9 @@ requestAnimationFrame(frame);
     q('#leL').value = L; q('#leC').value = G.cutsLeft; msg('مرحله ' + L);
   }
   q('#leGo').onclick = () => go(q('#leL').value);
-  q('#leSame').onclick = () => go(G.level);
-  q('#leNext').onclick = () => go(G.level + 1);
+  const here = () => G.rescue ? G.rescue.T : G.level;
+  q('#leSame').onclick = () => go(here());
+  q('#leNext').onclick = () => go(here() + 1);
   function applyCuts() {
     const n = Math.min(99, Math.max(0, Math.floor(+q('#leC').value) || 0));
     if (G.cut) return msg('اول از حالت قیچی خارج شو');
