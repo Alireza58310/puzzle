@@ -26992,15 +26992,55 @@ const paperSession=viaPaper ? {
     const p = q('.p'); p.hidden = !p.hidden; msg('');
     if (!p.hidden) { q('#leL').value = G.level; q('#leC').value = G.cutsLeft; q('#leAll').checked = window.__editCuts !== undefined; msg('الان: آپتوپیا'); }
   };
-  function go(L) {
+  const piled = () => HEAP.layers.length + HEAP.levels.length;
+  function solved(k) {
+    const z = rvGenerate(levelSpec(k));
+    return { n: z.n, area: [...z.area], recs: z.pieces.map((p, j) => ({ color: (j * 5 + k) % PALETTE.length, cells: p.cells.map(c => c.slice()), w: p.w, h: p.h, px: p.sol.x, py: p.sol.y })) };
+  }
+  // fewer boards wanted: drop the newest from the save and load it again
+  function trimPile(want) {
+    hSave();
+    const data = JSON.parse(localStorage.getItem(HEAP.store));
+    data.levels = data.levels.slice(0, want);
+    data.layers = data.layers.slice(0, want - data.levels.length);
+    if (!data.levels.length) data.phase = 'stand';
+    G.paused = true;
+    localStorage.setItem(HEAP.store, JSON.stringify(data));
+    location.reload();
+  }
+  async function buildPile(want) {
+    const paused = G.paused;
+    G.paused = true;
+    try {
+      while (piled() < want) {
+        const k = piled() + 1;
+        msg('ساخت سازه ' + k + ' از ' + want);
+        await new Promise(ok => setTimeout(ok, 16));
+        hLandPending(solved(k));
+        if (piled() < k) break;
+      }
+      hUpdateBounds(); hSave();
+    } finally { G.paused = paused; last = performance.now(); }
+  }
+  let building = false;
+  async function go(L) {
+    if (building) return;
+    building = true;
+    try { await jump(L); } catch (e) { console.warn(e); msg('ساخت سازه‌ها کامل نشد'); } finally { building = false; }
+  }
+  async function jump(L) {
     L = Math.floor(+L);
     if (!(L >= 1)) return msg('شماره مرحله درست نیست');
     if (busy()) return msg(wait);
+    commitPicture();
+    const want = Math.min(L - 1, piled() + 60); // at most 60 new ones per press
+    if (want > piled()) await buildPile(want);
     playLevel(L);
     G.frontier = L; G.replay = false;
     try { localStorage.setItem('bp.utopia.level', String(L)); } catch (e) { }
     hSave(); replayButtons();
-    q('#leL').value = L; q('#leC').value = G.cutsLeft; msg('مرحله ' + L);
+    q('#leL').value = L; q('#leC').value = G.cutsLeft; msg('مرحله ' + L + ' — سازه‌ها: ' + piled());
+    if (want < piled()) trimPile(want);
   }
   q('#leGo').onclick = () => go(q('#leL').value);
   q('#leSame').onclick = () => go(G.level);

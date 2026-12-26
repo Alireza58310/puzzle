@@ -9237,7 +9237,7 @@ const PaperDoor = (() => {
     return reduced.matches?0:Math.sin(Math.PI*glanceTime/2.5);
   }
   // Leave the current board on screen until the next board has actually drawn.
-  const destination='utopia.html?v=25&via=corner';
+  const destination='utopia.html?v=26&via=corner';
   let hinted=false, turning=null, hush=0;
   function hintPage(){
     if(hinted || navigator.connection?.saveData)return;
@@ -9490,7 +9490,48 @@ requestAnimationFrame(frame);
     const p = q('.p'); p.hidden = !p.hidden; msg('');
     if (!p.hidden) { q('#leL').value = G.rescue ? G.rescue.T : G.level; msg(G.rescue ? 'الان: سطل زباله' : 'الان: صفحه اصلی'); q('#leC').value = G.cutsLeft; q('#leAll').checked = window.__editCuts != null; }
   };
+  // one finished picture, taken from the level's own solution
+  function solved(k) {
+    const spec = levelSpec(k), puz = buildPuzzle(spec), r = rngFrom(spec.seed ^ 0x5bd1e995);
+    const c0 = Math.floor(r() * PALETTE.length);
+    const placed = [], recs = [];
+    shuffled(puz.pieces, r).forEach((s, i) => {
+      const color = (c0 + i * 5) % PALETTE.length, ts = hash32(k * 131 + i) || 1;
+      const add = (cells, pos, extra) => {
+        if (!pos) return;
+        placed.push({ cells, pos, color });
+        recs.push(Object.assign({ color, face: true, ts, cells: s.cells, w: s.w, h: s.h, px: pos.x, py: pos.y }, extra));
+      };
+      if (s.mod) partsFor(s.cells, s.mod.seam.axis, s.mod.seam.k).forEach((pt, idx) => add(pt.cells, s.mod.keep[pt.side], { axis: s.mod.seam.axis, ck: s.mod.seam.k, idx }));
+      else add(s.cells, s.sol);
+    });
+    const e = edgesOf(placed, puz.n);
+    return { layer: { n: puz.n, h: +layerHeight(puz.n).toFixed(4), e: [e.N, e.S, e.W, e.E] }, recs };
+  }
+  async function fitTower(L) {
+    const have = TOWER.layers.length, want = Math.min(L - 1, have + 300); // at most 300 new ones per press
+    if (want === have) return null;
+    const layers = TOWER.layers.slice(0, want).map(d => ({ n: d.n, h: d.h, e: [d.edges.N, d.edges.S, d.edges.W, d.edges.E] }));
+    let top;
+    for (let k = layers.length + 1; k <= want; k++) {
+      const s = solved(k); layers.push(s.layer); top = s.recs;
+      if (k % 5 === 0) { msg('ساخت سازه ' + k + ' از ' + want); await new Promise(ok => setTimeout(ok)); }
+    }
+    if (!top && want) top = solved(want).recs;
+    for (const d of TOWER.layers) if (d.mesh) { disposeGroup(d.mesh); TOWER.root.remove(d.mesh); }
+    if (TOWER.top) { for (const p of TOWER.top.pieces) disposeModel(p); disposeGroup(TOWER.top.group); TOWER.root.remove(TOWER.top.group); }
+    TOWER.layers.length = 0; TOWER.height = PLINTH; TOWER.top = null;
+    const record = { v: 2, layers, top };
+    loadTower(record);
+    return record;
+  }
+  let building = false;
   async function go(L) {
+    if (building) return;
+    building = true;
+    try { await jump(L); } finally { building = false; }
+  }
+  async function jump(L) {
     L = Math.floor(+L);
     if (!(L >= 1)) return msg('شماره مرحله درست نیست');
     if (G.rescue) {
@@ -9500,9 +9541,13 @@ requestAnimationFrame(frame);
     if (G.lift || G.restartSweep || G.dropping) return msg('یه لحظه صبر کن و دوباره بزن');
     playLevel(L);
     G.frontier = L; G.replay = false;
-    try { localStorage.setItem('bp.level', String(L)); } catch (e) { }
+    const tower = await fitTower(L);
+    try {
+      localStorage.setItem('bp.level', String(L));
+      if (tower) localStorage.setItem('bp.tower', JSON.stringify(tower));
+    } catch (e) { }
     const rec = await openClearRecord();
-    if (rec) { rec.frontier = L; await persistClear(rec); }
+    if (rec) { rec.frontier = L; if (tower) rec.tower = tower; await persistClear(rec); }
     q('#leL').value = L; q('#leC').value = G.cutsLeft; msg('مرحله ' + L);
   }
   q('#leGo').onclick = () => go(q('#leL').value);
