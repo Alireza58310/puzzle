@@ -9237,7 +9237,7 @@ const PaperDoor = (() => {
     return reduced.matches?0:Math.sin(Math.PI*glanceTime/2.5);
   }
   // Leave the current board on screen until the next board has actually drawn.
-  const destination='utopia.html?v=24&via=corner';
+  const destination='utopia.html?v=25&via=corner';
   let hinted=false, turning=null, hush=0;
   function hintPage(){
     if(hinted || navigator.connection?.saveData)return;
@@ -9459,6 +9459,7 @@ requestAnimationFrame(frame);
   const box = document.createElement('div');
   box.id = 'lvEdit'; box.dir = 'rtl';
   box.innerHTML = `<style>
+  body:has(#otherWorld.showing) #lvEdit{display:none}
   #lvEdit{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:9999;font:13px Tahoma,sans-serif;color:#2b2118}
   #lvEdit button{font:inherit;border:0;border-radius:8px;padding:7px 9px;background:#e8d3b0;color:#2b2118;cursor:pointer}
   #lvEdit .t{opacity:.75;width:34px;height:34px;padding:0}
@@ -9540,7 +9541,7 @@ requestAnimationFrame(frame);
   q('#leImp').onclick = () => q('#leFile').click();
   q('#leFile').onchange = async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    try { const d = JSON.parse(await f.text()); if (!d.local) throw 0; await restore(d); }
+    try { const d = JSON.parse(await f.text()); if (!d.local || d.world) throw 0; await restore(d); }
     catch (err) { msg('فایل بکاپ درست نیست'); }
   };
   let armed = 0;
